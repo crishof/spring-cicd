@@ -1,0 +1,127 @@
+# ═══════════════════════════════════════════════════════════
+# CI PIPELINE — Ejecutado en cada push y pull request
+#
+# Etapas:
+# 1. Checkout del código
+# 2. Setup de Java 25 y cache de Maven
+# 3. Build + tests unitarios
+# 4. Tests de integración con Testcontainers
+# 5. Cobertura JaCoCo → publicar en Codecov
+# 6. Análisis estático con SpotBugs
+# 7. Publicar reportes como artifacts
+# ═══════════════════════════════════════════════════════════
+
+name: CI Pipeline
+
+# Triggers: cuándo se ejecuta este workflow
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  # workflow_dispatch: permite ejecutar manualmente desde la UI de GitHub
+  workflow_dispatch:
+
+# Cancelar workflows en curso si se sube un nuevo commit al mismo branch/PR
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    # Timeout: si el job dura más de 20 min, se cancela.
+    # Evita workflows colgados y consumo innecesario de minutos.
+    timeout-minutes: 20
+
+    steps:
+      # ── PASO 1: Checkout del código ────────────────────────
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          # fetch-depth: 0 → clona todo el historial (necesario para SonarCloud/análisis)
+          fetch-depth: 0
+
+      # ── PASO 2: Setup Java 25 ──────────────────────────────
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          # Distribución: Temurin (Eclipse Adoptium) — misma que usamos en Docker
+          distribution: 'temurin'
+          java-version: '25'
+          # cache: 'maven' cachea automáticamente ~/.m2/repository
+          cache: 'maven'
+
+      # ── PASO 3: Verificar la instalación de Java ──────────
+      - name: Verify Java installation
+        run: |
+          java -version
+          ./mvnw --version
+
+      # ── PASO 4: Build sin tests (compilación) ─────────────
+      - name: Compile
+        run: ./mvnw clean compile -B -q
+
+      # ── PASO 5: Tests unitarios ────────────────────────────
+      - name: Run unit tests
+        run: ./mvnw test -B
+
+      # ── PASO 6: Tests de integración (Testcontainers) ─────
+      # Los runners de GitHub Actions incluyen Docker, por lo que
+      # Testcontainers levanta PostgreSQL real. failsafe:verify también
+      # ejecuta el jacoco:check con los umbrales de cobertura.
+      - name: Run integration tests & coverage gate
+        run: ./mvnw verify -B -Ddependency-check.skip=true -Dspotbugs.skip=true
+
+      # ── PASO 7: Subir cobertura a Codecov (opcional) ──────
+      # Requiere: crear cuenta en codecov.io y añadir CODECOV_TOKEN a los secrets del repo.
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        # continue-on-error: no fallar el workflow si Codecov no está configurado
+        continue-on-error: true
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./target/site/jacoco/jacoco.xml
+          flags: unittests
+          name: codecov-report
+
+      # ── PASO 8: SpotBugs análisis estático ─────────────────
+      - name: Run SpotBugs
+        run: ./mvnw spotbugs:check -B
+        continue-on-error: true  # No fallar el build si SpotBugs encuentra issues
+
+      # ── PASO 9: Publicar reportes como artifacts ─────────
+      # Los artifacts se descargan desde la UI de GitHub Actions.
+      - name: Upload test reports
+        # if: always() → subir reportes incluso si los tests fallaron
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+            target/site/jacoco/
+          retention-days: 7
+
+      - name: Upload SpotBugs report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spotbugs-report
+          path: target/spotbugsXml.xml
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # ── PASO 10: Comentario en PR con resumen de cobertura ────
+      - name: Comment coverage on PR
+        if: github.event_name == 'pull_request'
+        uses: madrapps/jacoco-report@v1.6.1
+        continue-on-error: true
+        with:
+          paths: ${{ github.workspace }}/target/site/jacoco/jacoco.xml
+          token: ${{ secrets.GITHUB_TOKEN }}
+          min-coverage-overall: 70
+          min-coverage-changed-files: 80
+          title: "📊 Reporte de Cobertura"

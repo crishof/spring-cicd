@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Archivo de supresiones de OWASP Dependency Check.
+    Usar solo para falsos positivos confirmados.
+    Cada supresión debe incluir un comentario explicando el motivo.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+    <!-- Ejemplo de supresión (comentar para activar):
+    <suppress>
+        <notes><![CDATA[
+        CVE-XXXX-YYYY: falso positivo — no aplica a nuestra configuración.
+        Confirmado por: <equipo>, fecha: <YYYY-MM-DD>
+        ]]></notes>
+        <gav regex="true">^com\.example:.*:.*$</gav>
+        <cve>CVE-XXXX-YYYY</cve>
+    </suppress>
+    -->
+</suppressions>

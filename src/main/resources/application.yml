@@ -1,0 +1,51 @@
+spring:
+  application:
+    name: spring-cicd
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5443}/${DB_NAME:cicd_db}
+    username: ${DB_USER:cicduser}
+    password: ${DB_PASSWORD:cicdpass}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        show_sql: false
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+server:
+  port: ${SERVER_PORT:8094}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+info:
+  app:
+    name: ${spring.application.name}
+    version: ${APP_VERSION:1.0.0}
+    build:
+      number: ${BUILD_NUMBER:local}
+      time: ${BUILD_TIME:unknown}
+      commit: ${GIT_COMMIT:unknown}
+      branch: ${GIT_BRANCH:unknown}
+
+logging:
+  level:
+    com.crishof.cicd: ${LOG_LEVEL:INFO}

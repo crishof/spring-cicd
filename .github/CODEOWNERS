@@ -1,0 +1,10 @@
+# CODEOWNERS: revisiones obligatorias para archivos críticos.
+# En este proyecto académico solo hay un owner, pero muestra la sintaxis.
+
+# Todos los archivos requieren revisión de @crishof
+* @crishof
+
+# Cambios en CI/CD requieren revisión especialmente cuidadosa
+/.github/ @crishof
+/Dockerfile @crishof
+/pom.xml @crishof

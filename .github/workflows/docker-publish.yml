@@ -1,0 +1,111 @@
+# ═══════════════════════════════════════════════════════════
+# DOCKER PUBLISH — Build y push de imagen Docker
+#
+# Se ejecuta:
+# - Al hacer push a main (imagen con tag :main y :sha)
+# - Al crear un tag semver v1.2.3 (imagen con tag :1.2.3 y :latest)
+# - Manualmente
+# ═══════════════════════════════════════════════════════════
+
+name: Docker Build & Push
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io   # GitHub Container Registry (gratis para repos públicos)
+  IMAGE_NAME: ${{ github.repository }}  # crishof/spring-cicd
+
+jobs:
+  build-and-push:
+    name: Build & Push Docker Image
+    runs-on: ubuntu-latest
+    # Permisos necesarios para publicar en GitHub Container Registry y subir SARIF
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ── Docker: setup Buildx ────────────────────────────
+      # Buildx: herramienta avanzada de Docker para builds multi-arquitectura.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # ── Docker: login en el registry ────────────────────
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          # GITHUB_TOKEN es automático y tiene permisos para el registry propio.
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # ── Docker: extraer metadatos para tags dinámicos ───
+      # Genera tags automáticamente según el evento:
+      # - push a main → :main + :sha-abc123
+      # - tag v1.2.3   → :1.2.3 + :1.2 + :1 + :latest
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha,format=short
+          labels: |
+            org.opencontainers.image.title=Spring CICD Demo
+            org.opencontainers.image.description=Proyecto académico CI/CD
+            org.opencontainers.image.version=${{ github.ref_name }}
+
+      # ── Docker: build y push ────────────────────────────
+      # El JAR se compila DENTRO del Dockerfile (stage builder), por lo que
+      # no hace falta un paso previo de Maven en el runner.
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: runtime
+          # push=true solo en main o tags (no en PRs)
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Build args: pasar variables al Dockerfile (BUILD_NUMBER, GIT_COMMIT, etc.)
+          build-args: |
+            BUILD_NUMBER=${{ github.run_number }}
+            BUILD_TIME=${{ github.event.head_commit.timestamp }}
+            GIT_COMMIT=${{ github.sha }}
+            GIT_BRANCH=${{ github.ref_name }}
+          # Cache de layers para acelerar builds subsecuentes
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # ── Trivy: escanear la imagen recién construida ─────
+      - name: Run Trivy on Docker image
+        uses: aquasecurity/trivy-action@master
+        continue-on-error: true
+        with:
+          # Referenciar por digest inmutable del build (evita depender del formato del tag)
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+          format: 'sarif'
+          output: 'trivy-image.sarif'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Upload Trivy image scan
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: 'trivy-image.sarif'
+          category: 'trivy-image'

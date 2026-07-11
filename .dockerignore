@@ -1,0 +1,14 @@
+# Excluir del contexto de build de Docker todo lo innecesario,
+# acelerando la subida del contexto y evitando invalidar la cache.
+target/
+.git
+.github
+.idea
+*.iml
+.env
+.env.*
+!.env.example
+.DS_Store
+HELP.md
+*.md
+dependency-check-report.*

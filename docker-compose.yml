@@ -1,0 +1,50 @@
+# CORRECCIÓN proyecto 12: sin `version: '3.9'` (obsoleto en Compose v2).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: spring-cicd-postgres
+    environment:
+      POSTGRES_DB: cicd_db
+      POSTGRES_USER: cicduser
+      POSTGRES_PASSWORD: cicdpass
+      # CORRECCIÓN proyecto 12: sin --locale=en_US.UTF-8 (musl no lo soporta)
+    ports:
+      - "5443:5432"
+    volumes:
+      - cicd_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cicduser -d cicd_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: spring-cicd-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8094:8094"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: cicd_db
+      DB_USER: cicduser
+      DB_PASSWORD: cicdpass
+      APP_VERSION: 1.0.0
+      BUILD_NUMBER: local
+      LOG_LEVEL: INFO
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8094/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
+volumes:
+  cicd_postgres_data:

@@ -1,0 +1,65 @@
+# ═══════════════════════════════════════════════════════════
+# RELEASE — Crear release en GitHub con changelog automático
+#
+# Se ejecuta al crear un tag semver v1.2.3
+# ═══════════════════════════════════════════════════════════
+
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+jobs:
+  release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # Necesario para crear releases
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Necesario para el changelog automático
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+          cache: 'maven'
+
+      - name: Build JAR
+        run: ./mvnw clean package -DskipTests -B -q
+
+      # Generar changelog desde los commits desde el último tag
+      - name: Generate changelog
+        id: changelog
+        uses: metcalfc/changelog-generator@v4.3.1
+        with:
+          myToken: ${{ secrets.GITHUB_TOKEN }}
+
+      # Crear el release
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Release ${{ github.ref_name }}
+          body: |
+            ## Cambios en ${{ github.ref_name }}
+
+            ${{ steps.changelog.outputs.changelog }}
+
+            ## Imagen Docker
+
+            ```bash
+            docker pull ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+            ```
+
+            ## Descarga
+          # Subir el JAR como artifact del release
+          files: |
+            target/spring-cicd-*.jar
+          # Generar release automáticamente (no draft)
+          draft: false
+          prerelease: false
