@@ -30,7 +30,7 @@
         <spotbugs.version>4.10.2.0</spotbugs.version>
         <owasp.version>12.2.2</owasp.version>
         <sonar.version>5.7.0.6970</sonar.version>
-        <testcontainers.version>1.21.3</testcontainers.version>
+        <testcontainers.version>2.0.5</testcontainers.version>
 
         <!-- Umbrales de cobertura obligatorios (fallar build si no se cumplen) -->
         <jacoco.line.coverage.minimum>0.70</jacoco.line.coverage.minimum>
