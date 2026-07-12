@@ -117,7 +117,7 @@ jobs:
       # ── PASO 10: Comentario en PR con resumen de cobertura ────
       - name: Comment coverage on PR
         if: github.event_name == 'pull_request'
-        uses: madrapps/jacoco-report@v1.6.1
+        uses: madrapps/jacoco-report@v1.8.0
         continue-on-error: true
         with:
           paths: ${{ github.workspace }}/target/site/jacoco/jacoco.xml
