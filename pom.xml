@@ -27,7 +27,7 @@
 
         <!-- Versiones estables verificadas (mediados de 2026) -->
         <jacoco.version>0.8.15</jacoco.version>
-        <spotbugs.version>4.10.2.0</spotbugs.version>
+        <spotbugs.version>4.10.4.1</spotbugs.version>
         <owasp.version>12.2.2</owasp.version>
         <sonar.version>5.7.0.6970</sonar.version>
         <testcontainers.version>1.21.3</testcontainers.version>
